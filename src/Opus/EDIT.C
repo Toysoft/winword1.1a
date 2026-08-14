@@ -661,7 +661,7 @@ struct XSR *pxsr;
 			{
 LPostAbort:
 			PostTn(pxbc, tntAbort, NULL, 0);
-			return;
+			return 0;
 			}
 
 		if (!pxsr->fNotEmptyPcaDel)
@@ -921,7 +921,7 @@ struct XSR *pxsr;
 		pxsr->fc = fc0;
 		pxsr->dfc = fc0;
 		XReplace(fPlan, pxbc, pxsr);
-		return;
+		return 0;
 		}
 
 	hplcpcdDest = (*hdodDest)->hplcpcd;
@@ -956,7 +956,7 @@ struct XSR *pxsr;
 		if (ipcdFirst == iNil || ipcdLim == iNil)
 			{
 			PostTn(pxbc, tntAbort, NULL, 0);
-			return;
+			return 0;
 			}
 
 		/* number of pieces to be added */
@@ -1187,7 +1187,7 @@ rest of the !fShort processing? */
 	Assert(caT.cpLim <= CpMac2Doc(caT.doc));
 	caT.cpLim = CpMin(caT.cpLim, CpMac2Doc(caT.doc));
 	if (caT.cpLim <= caT.cpFirst)
-		return;
+		return 0;
 
 /* these PLCs are in short and long docs */
 	if ((hplc = (*hdod)->hplcpgd) != 0)
@@ -1199,7 +1199,7 @@ rest of the !fShort processing? */
 		XDelInHplcEdit(fPlan, pxbc, &pxsr->xsaPheDel, &caT, hplc, edcPhe);
 
 	if ((*hdod)->fShort)
-		return;
+		return 0;
 /* PLCs for long docs only */
 
 	if ((*hdod)->docFtn != docNil)
@@ -1265,7 +1265,7 @@ in all relevant structures: PGD, PAD
 			if (edc != edcSea)
 				{
 				if ((ipgd=IInPlcMult(hplcDest, cpDest)) >= IMacPlc(hplcDest))
-					return;
+					return 0;
 				GetPlc(hplcDest, ipgd, &foo);
 				foo.pad.fUnk = fTrue;
 				PutPlcLast(hplcDest, ipgd, &foo);
@@ -1273,7 +1273,7 @@ in all relevant structures: PGD, PAD
 			if (edc == edcPad)
 				(*hdodDest)->fOutlineDirty = fTrue;
 			}
-		return;
+		return 0;
 		}
 
 	cpFirst = pcaSrc->cpFirst;
@@ -1292,7 +1292,7 @@ in all relevant structures: PGD, PAD
 		iFirst = pxsa->iFirst;
 
 	if ((cIns = pxsa->c) == 0)
-		return;
+		return 0;
 
 	if (fPlan)
 		{
@@ -1302,7 +1302,7 @@ in all relevant structures: PGD, PAD
 			if ((hplcDest = HplcCreateEdc(hdodDest, edc)) == hNil)
 				{
 				PostTn(pxbc, tntAbort, NULL, 0);
-				return;
+				return 0;
 				}
 
 			/* this is now guaranteed (all long-dod docs always have a sed) */
@@ -1371,7 +1371,7 @@ int edc;
 	AssertH(hplc);
 
 	if ((iMacPlc = IMacPlc(hplc)) == 0)
-		return;
+		return 0;
 
 	if (fPlan || pxsa == NULL)
 		{
@@ -1390,7 +1390,7 @@ int edc;
 		}
 
 	if (iFirst >= iMacPlc)
-		return;
+		return 0;
 
 	/* there is a potential path where cDel is unitialized. assert we can
 		never follow that path. */
@@ -1464,7 +1464,7 @@ int edcDrp;
 		pdrp = ((int *) PdodDoc(pcaSrc->doc)) + edcDrp;
 		docSubSrc = pdrp->doc;
 		if ((hplcRefSrc = pdrp->hplcRef) == hNil)
-			return;
+			return 0;
 		}
 	hplcSrc = PdodDoc(docSubSrc)->hplcfnd;
 
@@ -1482,7 +1482,7 @@ int edcDrp;
 /* we are inserting cfoo = ifooLim-ifooFirst footnotes/annotations...
 */
 	if ((cfoo = pxsf->ifooLim - pxsf->ifooFirst) <= 0)
-		return;
+		return 0;
 
 	hdodDest = mpdochdod[docDest];
 
@@ -1490,7 +1490,7 @@ int edcDrp;
 		{
 LPostAbort:
 		PostTn(pxbc, tntAbort, NULL, 0);
-		return;
+		return 0;
 		}
 
 		/* BLOCK - heap pointer */
@@ -1579,7 +1579,7 @@ int edcDrp;
 	pdrp = ((int *)PdodDoc(pca->doc)) + edcDrp;
 	docSub = pdrp->doc;
 /* test if footnote table exists at all */
-	if ((hplcRef = pdrp->hplcRef) == hNil)  return;
+	if ((hplcRef = pdrp->hplcRef) == hNil)  return 0;
 
 	if (fPlan)
 		{
@@ -1589,7 +1589,7 @@ int edcDrp;
 
 	/* this could be positive because of a -1 return value from IInPlcCheck */
 	if ((cfoo = pxsf->ifooFirst - pxsf->ifooLim) >= 0)
-		return;
+		return 0;
 
 #ifdef DEBUG
 	if (!fPlan)
@@ -1660,7 +1660,7 @@ XAddHdrText.  make sure that we will return without doing anything anyway (and
 don't save any state) */
 
 	if (!pdod->fMother || docHdr == docNil)
-		return;
+		return 0;
 
 #ifdef DEBUG
 	if (fPlan)
@@ -1675,7 +1675,7 @@ deleted */
 	isedLim = IInPlc(hplcsed, pca->cpLim);
 
 	if (ised == isedLim)
-		return;
+		return 0;
 
 	docHdrDisp = docHdr;
 
@@ -1700,7 +1700,7 @@ when entering these loops docHdrDisp is initially docHdr.
 					if (PwwdWw(ww)->fHdr &&
 							PdrGalley(PwwdWw(ww))->doc == docHdrDisp)
 						{
-						PostTn(pxbc, tntCloseHdrWw, ww, 0);
+						PostTn(pxbc, tntCloseHdrWw, (void **)(long)ww, 0);
 						}
 				}
 			}
@@ -1801,7 +1801,7 @@ be deleted if necessary.
 						(cpLim = caSect.cpFirst) <= pca->cpFirst)
 					{
 					vdocHdrEdit = doc;
-					return; /* no hdd needs to be deleted, they are being
+					return 0; /* no hdd needs to be deleted, they are being
 					refered to by the new head of link */
 					}
 				}
@@ -1870,13 +1870,13 @@ struct CA *pcaSrc, *pcaDest;
 	hplcsed = PdodDoc(pcaSrc->doc)->hplcsed;
 	if ((csed = IInPlc(hplcsed, pcaSrc->cpLim)-IInPlc(hplcsed, pcaSrc->cpFirst))
 			<= 0)
-		return;
+		return 0;
 
 	docHdrDest = PdodDoc(docDest)->docHdr;
 	if (docHdrSrc == docNil)
 		{
 		if (docHdrDest == docNil || fPlan)
-			return;
+			return 0;
 		goto LCheckSects;
 		}
 
@@ -2046,7 +2046,7 @@ CP cp;
 		Assert(fPlan);
 LAbort:
 		PostTn(pxbc, tntAbort, NULL, 0);
-		return;
+		return 0;
 		}
 
 /* Now just add this sprm to the piece. */
@@ -2195,7 +2195,7 @@ BOOL fAll; /* if true an ins pt bkmk at cpFirst will be deleted */
 	Assert (!pdod->fShort);
 
 	if (hplcbkf == hNil || hplcbkl == hNil || hsttb == hNil)
-		return; /* no bookmarks to delete */
+		return 0; /* no bookmarks to delete */
 
 	if (fPlan)
 		{
@@ -2239,7 +2239,7 @@ BOOL fAll; /* if true an ins pt bkmk at cpFirst will be deleted */
 		PostTn(pxbc, tntHsttb, hsttb, -cbSttbDel);
 		PostTn(pxbc, tntHplc, hplcbkf, -cBkmkDel);
 		PostTn(pxbc, tntHplc, hplcbkl, -cBkmkDel);
-		PostTn(pxbc, tntDelBkmk, pca->doc, 0);
+		PostTn(pxbc, tntDelBkmk, (void **)(long)pca->doc, 0);
 		}
 }
 
@@ -2301,13 +2301,13 @@ struct CA *pcaSrc, *pcaDest;
 	Assert (caT.cpLim > caT.cpFirst);
 
 	if (caT.cpFirst >= CpMacDoc(caT.doc))
-		return;
+		return 0;
 
 	if (caT.cpLim > CpMacDoc(caT.doc))
 		caT.cpLim = CpMacDoc(caT.doc);
 
 	if (hplcbkf == hNil || hplcbkl == hNil || hsttb == hNil)
-		return; /* no bookmarks to copy */
+		return 0; /* no bookmarks to copy */
 
 	/* adjustment for starting cp in the different documents */
 	dcp = pcaDest->cpFirst - caT.cpFirst;
@@ -2315,7 +2315,7 @@ struct CA *pcaSrc, *pcaDest;
 	/* hplcbkf and hplcbkl are related plcs. they should have the same iMac */
 	Assert(IMacPlc(hplcbkf) == IMacPlc(hplcbkl));
 	if ((iMac = IMacPlc(hplcbkf)) == 0)
-		return;
+		return 0;
 
 	if (fPlan)
 		{
@@ -2332,7 +2332,7 @@ struct CA *pcaSrc, *pcaDest;
 				ibklLim++;
 			}
 		else
-			return; /* none fully enclosed */
+			return 0; /* none fully enclosed */
 
 		/*  ibkfLim is first ibkf st cp >= caT.cpLim */
 		if (CpPlc(hplcbkf, 0) < caT.cpLim)
@@ -2344,7 +2344,7 @@ struct CA *pcaSrc, *pcaDest;
 				ibkfLim++;
 			}
 		else
-			return; /* none fully enclosed */
+			return 0; /* none fully enclosed */
 
 		/*  ibkf is first ibkf st cp >= caT.cpFirst */
 		if (CpPlc(hplcbkf, 0) <= caT.cpFirst)
@@ -2381,7 +2381,7 @@ struct CA *pcaSrc, *pcaDest;
 					if (!FAssureBkmksForDoc(docDest))
 						{
 						PostTn(pxbc, tntAbort, NULL, 0);
-						return;
+						return 0;
 						}
 					else
 						{
@@ -2664,7 +2664,7 @@ int *pfUndoCancel;
 			if (!FSetUndoB1(ucmChangeBkmk, uccFormat, &caUndo))
 				{
 				*pfUndoCancel = fTrue;
-				return;
+				return 0;
 				}
 			}
 		}

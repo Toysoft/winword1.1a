@@ -230,6 +230,7 @@ extern struct DBS	vdbs;
 #ifdef WIN
 extern struct PRI       vpri;
 extern HPSYT		vhpsyt;
+extern SY *PsyGetSyOfBsy();
 #else
 extern struct PREF	vpref;
 #endif
@@ -311,6 +312,35 @@ NATIVE FFileWriteError()
 	return vmerr.fDiskAlert || vmerr.fDiskWriteErr
 			Mac( || (vfcDestLim - vfcBegWrite > vdfcSpaceAvail) );
 }
+
+#ifdef OPUS_X64
+static void WriteCpDisk(int fn, CP cp)
+{
+	unsigned char rgch[4];
+	uint32_t value = (uint32_t)(int32_t)cp;
+	rgch[0] = (unsigned char)(value & 0xffu);
+	rgch[1] = (unsigned char)((value >> 8) & 0xffu);
+	rgch[2] = (unsigned char)((value >> 16) & 0xffu);
+	rgch[3] = (unsigned char)((value >> 24) & 0xffu);
+	WriteRgchToFn(fn, rgch, 4);
+}
+
+
+static void WritePcdDisk(int fn, struct PCD *ppcd)
+{
+	unsigned char rgch[8];
+	OpusPackPcdDisk(ppcd, rgch);
+	WriteRgchToFn(fn, rgch, 8);
+}
+
+
+static void WriteSedDisk(int fn, struct SED *psed)
+{
+	unsigned char rgch[6];
+	OpusPackSedDisk(psed, rgch);
+	WriteRgchToFn(fn, rgch, 6);
+}
+#endif
 
 
 /* F   Q U I C K   S A V E */
@@ -1203,7 +1233,7 @@ int     *pfPieceTableItem;
 					*pcfc = cpMac;
 					*pfPieceTableItem = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 				}
 			else
@@ -1228,7 +1258,7 @@ int     *pfPieceTableItem;
 						*pfPieceTableItem = fTrue;
 						vpqsib->ipcd = ipcd + 1;
 						MeltHp();
-						return;
+						return 0;
 						}
 					}
 				}
@@ -1243,7 +1273,7 @@ int     *pfPieceTableItem;
 					*pfPieceTableItem = fTrue;
 					vpqsib->fExtraPiece = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 			case witPieceTextFtn:
 				*pwit = witPieceTextHdr;
@@ -1255,7 +1285,7 @@ int     *pfPieceTableItem;
 					*pfPieceTableItem = fTrue;
 					vpqsib->fExtraPiece = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 			case witPieceTextHdr:
 #ifdef WIN
@@ -1268,7 +1298,7 @@ int     *pfPieceTableItem;
 					*pfPieceTableItem = fTrue;
 					vpqsib->fExtraPiece = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 			case witPieceTextMcr:
 				*pwit = witPieceTextAtn;
@@ -1280,7 +1310,7 @@ int     *pfPieceTableItem;
 					*pfPieceTableItem = fTrue;
 					vpqsib->fExtraPiece = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 			case witPieceTextAtn:
 #endif /* WIN */
@@ -1291,7 +1321,7 @@ int     *pfPieceTableItem;
 					*pcfc = ccpEop;
 					*pfPieceTableItem = fTrue;
 					MeltHp();
-					return;
+					return 0;
 					}
 				}
 		case witExtraPiece:
@@ -1326,7 +1356,7 @@ int     *pfPieceTableItem;
 						*pfPieceTableItem = fFalse;
 						vpqsib->ised = ised + 1;
 						MeltHp();
-						return;
+						return 0;
 						}
 					}
 				}
@@ -1506,7 +1536,7 @@ LHavePic:
 						*pcpMinPiece = cp;
 						*pcfc = vpicFetch.lcb;
 						*pfPieceTableItem = fFalse;
-						return;
+						return 0;
 						}
 					docFetch = docScan;  /* not sequential */
 					}
@@ -1540,7 +1570,7 @@ LEndIt:
 				PdodDoc(docSave)->fMayHavePic = fFalse;
 			*pwit = witFinished;
 			MeltHp();
-			return;
+			return 0;
 			}
 		}
 }  /* end RetrieveNextNonDestCp  */
@@ -1600,7 +1630,7 @@ int     *pfSkip;
 		}
 
 	if (FFileWriteError())
-		return;
+		return 0;
 
 	if (!vpqsib->fAlreadyWritten)
 		{
@@ -1658,7 +1688,7 @@ LRefetch:
 								goto LRefetch;
 								}
 							if (FFileWriteError())
-								return;
+								return 0;
 							cpSrc += ccpPcd;
 							fcDest += ccpPcd;
 							cfcWrite -= ccpPcd;
@@ -1750,7 +1780,7 @@ LRefetch:
 			AppendHpchToFbb(hpchSrcText, cch);
 
 			if (FFileWriteError())
-				return;
+				return 0;
 
 			cfcWrite -= (FC) cch;
 			fcDest += (FC) cch;
@@ -2288,16 +2318,26 @@ FSaveTbls()
 			}
 		else
 			hprgcp = ((CP HUGE *)(*hplcsed)->rgcp);
-		WriteHprgchToFn(fnDest, hprgcp,
-				vpqsib->cbPlcfsed = (isedMac + 1) * sizeof(CP));
+		vpqsib->cbPlcfsed = (isedMac + 1) * WinMac(4, sizeof(CP));
+#ifdef OPUS_X64
+		for (ised = 0; ised <= isedMac; ++ised)
+			WriteCpDisk(fnDest, hprgcp[ised]);
+#else
+		WriteHprgchToFn(fnDest, hprgcp, vpqsib->cbPlcfsed);
+#endif
 #ifdef MAC
 		if ((*hplcsed)->fExternal)
 			UnlockHq((*hplcsed)->hqplce);
 #endif
 
 		fcPosSave = (PfcbFn(fnDest))->fcPos;
-		SetFnPos(fnDest, vpqsib->fcPlcfsed + (isedMac * sizeof(CP)));
+		SetFnPos(fnDest, vpqsib->fcPlcfsed +
+				(isedMac * WinMac(4, sizeof(CP))));
+#ifdef OPUS_X64
+		WriteCpDisk(fnDest, cpLastCorrect);
+#else
 		WriteRgchToFn(fnDest, &cpLastCorrect, sizeof(CP));
+#endif
 
 		SetFnPos(fnDest, fcPosSave);
 		fcDestLimSave = vfcDestLim;
@@ -2340,12 +2380,20 @@ FSaveTbls()
 						psedExcerpt->fUnk = fFalse;
 					}
 				}
-			WriteRgchToFn(fnDest, rgsedExcerpt, cbSED * isedExcerptMac);
+			for (isedExcerpt = 0, psedExcerpt = &rgsedExcerpt[0];
+					isedExcerpt < isedExcerptMac;
+					isedExcerpt++, psedExcerpt++)
+#ifdef OPUS_X64
+				WriteSedDisk(fnDest, psedExcerpt);
+#else
+				WriteRgchToFn(fnDest, psedExcerpt, cbSED);
+#endif
 			if (FFileWriteError())
 				goto LReturnFail;
 			}
 
-		vfcDestLim = fcDestLimSave + (vpqsib->cbPlcfsed += (uns)cbSED * isedMac);
+		vfcDestLim = fcDestLimSave + (vpqsib->cbPlcfsed +=
+				(uns)WinMac(6, cbSED) * isedMac);
 		}
 
 	FreezeHp();
@@ -2756,7 +2804,8 @@ FSaveTbls()
 		}
 
 	vpqsib->fcPlcfpcd = vfcDestLim;
-	vpqsib->cbPlcfpcd = (ipcdMac * (sizeof(CP) + cbPCD)) + sizeof(CP) + 3;
+	vpqsib->cbPlcfpcd = (ipcdMac * (WinMac(4, sizeof(CP)) +
+			WinMac(8, cbPCD))) + WinMac(4, sizeof(CP)) + 3;
 	vfcDestLim += vpqsib->cbPlcfpcd;
 	vpqsib->cbClx = vfcDestLim - vpqsib->fcClx;
 
@@ -2772,7 +2821,12 @@ FSaveTbls()
 		}
 	else
 		hprgcp = ((CP HUGE *)(*hplcpcd)->rgcp);
+#ifdef OPUS_X64
+	for (ipcd = 0; ipcd <= ipcdMac; ++ipcd)
+		WriteCpDisk(fnDest, hprgcp[ipcd]);
+#else
 	WriteHprgchToFn(fnDest, hprgcp, (ipcdMac + 1) * sizeof(CP));
+#endif
 #ifdef MAC
 	if ((*hplcpcd)->fExternal)
 		UnlockHq((*hplcpcd)->hqplce);
@@ -2817,7 +2871,14 @@ FSaveTbls()
 				((struct PRM *)&ppcdExcerpt->prm)->cfgrPrc = iprc;
 				}
 			}
-		WriteRgchToFn(fnDest, rgpcdExcerpt, cbPCD * ipcdExcerptMac);
+		for (ipcdExcerpt = 0, ppcdExcerpt = &rgpcdExcerpt[0];
+				ipcdExcerpt < ipcdExcerptMac;
+				ipcdExcerpt++, ppcdExcerpt++)
+#ifdef OPUS_X64
+			WritePcdDisk(fnDest, ppcdExcerpt);
+#else
+			WriteRgchToFn(fnDest, ppcdExcerpt, cbPCD);
+#endif
 		if (FFileWriteError())
 			goto LReturnFail;
 		}
@@ -2882,6 +2943,11 @@ CP      cpCorrect;
 	uns     cbRgfoo;
 	CP  HUGE *hprgcp;
 	char HUGE *hpchFoo;
+#ifdef OPUS_X64
+	HQ hqDisk;
+	char HUGE *hpchDisk;
+	uns cbDisk;
+#endif
 
 	fc = *pfc = *pfcDestLim;
 	*pcb = 0;
@@ -2905,6 +2971,16 @@ CP      cpCorrect;
 		else
 			hprgcp = ((CP HUGE *)pplc->rgcp);
 
+#ifdef OPUS_X64
+		cbDisk = (uns)OpusDiskPlcSize(iMac, pplc->cb);
+		if ((hqDisk = HqAllocLcb((long)cbDisk)) == hqNil)
+			return 0;
+		hpchDisk = HpOfHq(hqDisk);
+		OpusPackPlcDisk(pplc, iMac, cpCorrect, hpchDisk, cbDisk);
+		WriteHprgchToFn(fnDest, hpchDisk, cbDisk);
+		*pcb = cbDisk;
+		FreeHq(hqDisk);
+#else
 		/* write rgcp */
 		cbRgcp = (iMac + 1) * sizeof(CP);
 		WriteHprgchToFn(fnDest, hprgcp, cbRgcp);
@@ -2926,6 +3002,7 @@ CP      cpCorrect;
 			WriteRgchToFn(fnDest, &cpCorrect, sizeof(CP));
 			SetFnPos(fnDest, fcPosSave);
 			}
+#endif
 		}
 	*pfcDestLim += *pcb;
 }
@@ -3298,7 +3375,7 @@ struct FKP *pfkpChpDummy;
 					vpqsib->fWord3))
 				{
 				SetErrorMat( matLow );
-				return;
+				return 0;
 				}
 			bltb(&chpT, &chpLast, cchChp);
 			cchChpLast = cchChp;
@@ -3478,7 +3555,7 @@ struct FKP *pfkpPapDummy;
 				fWord3))
 			{
 			SetErrorMat( matLow );
-			return;
+			return 0;
 			}
 		if (cpFirstNext < cpLim)
 			{
@@ -3644,7 +3721,11 @@ QuicksaveCommands()
 					}
 				}
 
+#ifdef OPUS_X64
+			cbKmp += OpusDiskKmeSize() * ikmeMac;
+#else
 			cbKmp += sizeof(int) * ikmeMac * 2;
+#endif
 			}
 
 		if (hmud != hNil)
@@ -3802,12 +3883,27 @@ QuicksaveCommands()
 			int ikme, ikmeMac = (*hkmp)->ikmeMac, iRef;
 			KME * pkme;
 			Debug(int cbWritten=sizeof(int));
+#ifdef OPUS_X64
+			char rgchKme[4];
+#endif
 
 			WriteRgchToFn(fn, &ikmeMac, sizeof (int));
 
 			pkme = &(*hkmp)->rgkme[0];
 			for (ikme = 0; ikme < ikmeMac; ++ikme, ++pkme)
 				{
+#ifdef OPUS_X64
+				if ((int) pkme->bcm >= 0)
+					{
+					iRef = IRefFromBcm(pkme->bcm,
+							&iRefMinUser);
+					}
+				else
+					iRef = -1;
+				OpusPackKmeDisk(pkme, iRef, rgchKme);
+				WriteRgchToFn(fn, rgchKme, OpusDiskKmeSize());
+				Debug(cbWritten+=OpusDiskKmeSize());
+#else
 				WriteRgchToFn(fn, pkme, sizeof (int));
 				if ((int) pkme->bcm >= 0)
 					{
@@ -3818,6 +3914,7 @@ QuicksaveCommands()
 					iRef = -1;
 				WriteRgchToFn(fn, &iRef, sizeof (int));
 				Debug(cbWritten+=2*sizeof(int));
+#endif
 				}
 			Assert(cbWritten==cbKmp);
 			}
@@ -3852,7 +3949,7 @@ FC * pfcDestLim;
 	FC fc;
 
 	fc = *pfc = *pfcDestLim;
-	*pcb = CbSttbf(*hsttb);
+	*pcb = CbSttbf(hsttb);
 	WriteSttbToFile(hsttb, vpqsib->fnDest, &fc);
 	Assert(fc == *pfc + *pcb);
 
@@ -3875,7 +3972,7 @@ QuicksaveMacros()
 	fnDest = vpqsib->fnDest;
 
 	if ((docMcr = PdodDoc(docSave)->docMcr) == docNil)
-		return;
+		return 0;
 
 	hplcmcr = PdodDoc(docMcr)->hplcmcr;
 
@@ -3885,7 +3982,7 @@ QuicksaveMacros()
 	vpqsib->fcSttbfmcr = vfcDestLim;
 
 	if ((imcrMacT2 = (IMacPlc(hplcmcr) - 1) * 2) <= 0)
-		return;
+		return 0;
 
 	/* write out total length of size and strings */
 	if (imcrMacT2 > 0)
@@ -3947,10 +4044,15 @@ PN pnFib;
 		uns ised;
 		CP far *lprgcp;
 /* calculate how many sed entries stored in disk copy of plc */
-		iMac = ((long)fib.cbPlcfsed - (long)sizeof(CP)) / ((long)cbSED + sizeof(CP));
+		iMac = ((long)fib.cbPlcfsed - (long)WinMac(4, sizeof(CP))) /
+				((long)WinMac(6, cbSED) + WinMac(4, sizeof(CP)));
 		Assert(iMac + 1 <= (*hplcsed)->iMax);
 /* read directly into external part of plc */
+#ifdef OPUS_X64
+		ReadIntoExtPlcDisk(hplcsed, fn, fib.fcPlcfsed, fib.cbPlcfsed, 6, 2);
+#else
 		ReadIntoExtPlc(hplcsed, fn, fib.fcPlcfsed, fib.cbPlcfsed);
+#endif
 /* set iMax and IMac to match */
 		pplc = *hplcsed;
 		pplc->iMac = iMac;
@@ -4137,7 +4239,7 @@ uns cfc;
 	if (vfbb.hqBuf == 0)
 		{
 		WriteHprgchToFn(vfbb.fnDest, hpch, cfc);
-		return;
+		return 0;
 		}
 
 	/* write into fbb buffer; flushing as needed */
@@ -4253,11 +4355,16 @@ PN pn;
 	Mac( vfWritingFib = fFalse );
 	if (!vmerr.fDiskWriteErr)
 		{
+#ifdef OPUS_X64
+		Assert(OpusDiskFibSize() <= cbFileHeader);
+		OpusPackFibDisk(pfib, hpch, cbFileHeader);
+		SetBytes(LpOfHp(hpch + OpusDiskFibSize()), 0,
+				cbFileHeader - OpusDiskFibSize());
+#else
 		bltbh(pfib, hpch, cbFIB);
 		Assert(cbFIB <= cbFileHeader);
 		SetBytes(LpOfHp(hpch+cbFIB), 0, cbFileHeader-cbFIB);
+#endif
 		SetDirty(vibp);
 		}
 }
-
-

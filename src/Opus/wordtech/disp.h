@@ -245,7 +245,7 @@ struct PLDR
 	int     dyl;
 	union   {
 		HQ	hqpldre;    /* when fExternal true */
-		struct DR rgdr[];   /* when fExternal false */
+		struct DR rgdr[0];  /* variable tail array when fExternal false */
 		};
 	};
 #define cwPLDR   (sizeof(struct PLDR) / sizeof(int))

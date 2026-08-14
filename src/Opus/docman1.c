@@ -84,6 +84,7 @@ extern int              fnDMEnum;
 extern int              fnDMFcTable;
 extern CHAR           **hstDMQPath;
 extern CHAR            *PchSkipPath();
+extern CHAR           **HszCreate();
 extern struct FINDFILE  **hDMDTA;  /* search results from FFirst and FNext */
 extern struct SUMD      vsumd;
 extern CHAR	    	szDoc[];
@@ -336,7 +337,7 @@ terminator) in FNextDMFile where this is called. */
 		struct DOP dop;
 		struct FIB fib;
 /* gather summary info */
-		bltbh(HpchGetPn(fn, pn0), &fib, min(cbSector, cbFIB));
+		FetchFib(fn, &fib, pn0);
 		pSumd->cchDoc = fib.ccpText;
 		pSumd->fQuickSave = fib.fComplex;
 
@@ -407,7 +408,7 @@ CHAR *pchFilename;
 
 	DMFlags.fFileInUse = fFalse;
 	if (!DMFlags.fSrhInProgress)
-		return;
+		return 0;
 	pchFilename+= CchPath(pchFilename);
 	SanitizeSz(pchFilename, szClean, cchMaxFile, fFalse);
 	pch = szClean;
@@ -417,6 +418,7 @@ CHAR *pchFilename;
 	vfAwfulNoise = fFalse;
 	Beep();
 /*Delay(50);*/
+	return 0;
 }
 
 
@@ -949,5 +951,4 @@ CHAR *sz;
 {
 	return (PchSkipPath(sz)-sz);
 }
-
 

@@ -397,7 +397,7 @@ CHAR	rgch[];
 		rgch[1] = '0';
 		rgch[0] = 1;
 		fInRegister=fFalse;
-		return;
+		return 0;
 		}
 	Unpack(&ustr);
 	fInRegister = fFalse;
@@ -896,7 +896,7 @@ int cd;
 #ifdef YYDEBUG
 			CommSzPnum(SzShared("From MakeNum:"), pnum);
 #endif
-			return;
+			return 0;
 			}
 		LdiNum(&num);
 		}
@@ -998,9 +998,7 @@ int cDigBlw;
 */
 
 /* %%Function:LWholeFromNum  %%Owner:bryanl */
-LONG LWholeFromNum (pnum, fTruncate)
-NUM *pnum;
-BOOL fTruncate;
+LONG LWholeFromNum(NUM *pnum, BOOL fTruncate)
 {
 	long	  l, lPrev;
 	CHAR	 *rgch, *pch;

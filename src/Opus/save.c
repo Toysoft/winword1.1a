@@ -64,6 +64,7 @@ DEBUGASSERTSZ            /* WIN - bogus macro for assert string */
 #include "prompt.h"
 #include "message.h"
 #include "cmdtbl.h"
+#include "recorder.h"
 #include "dlbenum.h"
 #include "dmdefs.h"
 #include "core.h"
@@ -88,11 +89,17 @@ DEBUGASSERTSZ            /* WIN - bogus macro for assert string */
 
 #ifdef OPUS_X64
 extern int OpusWin95SaveAliasMatches();
+extern int OpusWin95SaveAliasActiveMatches();
+extern int OpusWin95SaveAliasApplyActive();
 extern int OpusFinishWin95SaveAlias();
 extern int OpusWin95SaveAliasRequiresRtf();
 #define FWin95SaveAliasMatches(st) OpusWin95SaveAliasMatches(st)
+#define FWin95SaveAliasActiveMatches(st) OpusWin95SaveAliasActiveMatches(st)
+#define FWin95SaveAliasApplyActive(st) OpusWin95SaveAliasApplyActive(st)
 #else
 #define FWin95SaveAliasMatches(st) fFalse
+#define FWin95SaveAliasActiveMatches(st) fFalse
+#define FWin95SaveAliasApplyActive(st) fFalse
 #endif
 
 
@@ -152,6 +159,9 @@ extern int              vfFileCacheDirty;
 extern struct DMFLAGS   DMFlags;
 extern int              fnDMEnum;
 extern HPSYT 		vhpsyt;
+
+CHAR *PchFnTermPrevCur();
+CHAR *PchFnHasExt();
 extern struct PPR     **vhpprPRPrompt;
 extern struct ITR	vitr;
 
@@ -197,7 +207,7 @@ BOOL fPromptSI;
 			RtError(rerrOutOfMemory);
 		if (DiDirtyDoc(doc))
 			DoEmergSave(doc);
-		return;
+		return 0;
 		}
 
 	cmb.cmm = cmmNormal;
@@ -206,6 +216,7 @@ BOOL fPromptSI;
 
 	FreeCab(cmb.hcab);
 }
+
 
 
 /* C M D   S A V E */
@@ -397,14 +408,14 @@ BOOL fDirty;
 			|| ! DiDirtyDoc (doc) || WwDisp(doc,wwNil,fFalse) != wwNil)
 		/*  the original doc was not saved, or there is no dot, or
 				the dot isn't dirty, or the dot is in a user window.
-				--> don't save it. */
+		--> don't save it. */
 		{
-		return;
+		return 0;
 		}
 
 	if (IdMessageBoxMstRgwMb (mstSaveDotToo, NULL, MB_YESNO | 
 			MB_APPLMODAL | MB_DEFBUTTON1 | MB_ICONQUESTION)  !=  IDYES )
-		return;
+		return 0;
 
 	ChainCmd (bcmSaveDot);
 }
@@ -548,7 +559,7 @@ LSaveAs:
 			cmd = CmdDoSaveAsDlg(pcmb);
 
 			if (vfRecording) /* Restart recorder */
-				SaveCabs(FRecordCab, fFalse);
+				SaveCabs((PFN_SAVECAB)RecordCabForSaveCabs, fFalse);
 
 			if (cmd != cmdOK)
 				goto LCleanup;
@@ -563,6 +574,11 @@ LSaveAs:
 			   hidden secondary modal; properties remain available from File. */
 			fPromptSI = fFalse;
 			PdodDoc(doc)->fPromptSI = fFalse;
+			FWin95SaveAliasApplyActive(stFile);
+			if (!pcmb->fAction && FWin95SaveAliasActiveMatches(stFile))
+				{
+				pcmb->fAction = fTrue;
+				}
 			#endif
 			}
 
@@ -1502,6 +1518,7 @@ LErrRet:
 	colon or nothing; NULL otherwise.
 */
 /* %%Function:PchFnTermPrevCur  %%Owner:peterj */
+CHAR *
 PchFnTermPrevCur(sz)
 CHAR *sz;
 {
@@ -1529,6 +1546,7 @@ CHAR *sz;
 
 /* return location of extension period, or NULL if none */
 /* %%Function:PchFnHasExt  %%Owner:peterj */
+CHAR *
 PchFnHasExt(sz)
 char * sz;
 {
@@ -1773,7 +1791,7 @@ DoEmergSave(doc)
 		vcRescue = 0;
 
 	rgw[0] = doc;
-	rgw[1] = stFile;
+	rgw[1] = (WORD)(UINT_PTR)stFile;
 
 	if (IdMessageBoxMstRgwMb(mstSaveRescue, rgw, 
 			MB_ICONHAND|MB_YESNO|MB_DEFBUTTON2) == IDYES)
@@ -2953,7 +2971,7 @@ BOOL fQuicksave;
 {
 
 	if (vhpprSave == hNil)
-		return;
+		return 0;
 
 	StartUMeas (umSavePrompt);
 
@@ -3422,5 +3440,3 @@ int doc;
 #endif
 
 }
-
-

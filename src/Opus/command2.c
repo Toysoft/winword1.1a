@@ -63,6 +63,7 @@ KMP **          vhkmpUser;
 
 
 
+
 /* E X T E R N A L S */
 extern BOOL vfExtendSel;
 extern BOOL vfBlockSel;
@@ -489,7 +490,7 @@ BCM bcm;
 	HPSY hpsy;
 
 	if (bcm == vbcmFetch && cmm == cmmCache)
-		return;
+		return 0;
 	
 	cmmCache = cmm;
 
@@ -516,7 +517,7 @@ uns bsy;
 	HPSY hpsy;
 
 	if (bsy == vbcmFetch && cmmCache == 0)
-		return;
+		return 0;
 
 	cmmCache = 0;
 	/* FUTURE: is it worth it to cache the whole symbol? */
@@ -894,7 +895,7 @@ CMB * pcmb;
 		}
 
 	if (bcm == bcmRecordNext && cmd == cmdOK)
-		SaveCabs(FRecordCab, fFalse);
+		SaveCabs((PFN_SAVECAB)RecordCabForSaveCabs, fFalse);
 		
 #ifdef RSH
 	if (cmd != cmdOK)
@@ -2520,6 +2521,3 @@ uns atm;
 	/* Finally, run the macro */
 	return CmdExecBcmKc(bcm, kcNil);
 }
-
-
-

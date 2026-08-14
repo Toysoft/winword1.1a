@@ -35,7 +35,7 @@ struct BMS {	/* structure giving a bitmap and its size */
 struct RSBI {
 	union {
 	struct	{
-		struct BMS rgbms [];
+		struct BMS rgbms[0];
 		};
 	struct	{
 		struct BMS	bmsUArrow;
@@ -70,7 +70,7 @@ struct ZPP {	/* describes a drawing range of horz/vert RSB control */
 
 union GRPZPP {	/* describes all drawing ranges of horz/vert RSB control */
 		struct	{
-		struct ZPP rgzpp[];
+			struct ZPP rgzpp[0];
 		};
 	struct	{
 		struct ZPP zppUArrow;
@@ -90,4 +90,3 @@ union GRPZPP {	/* describes all drawing ranges of horz/vert RSB control */
 
 
 #endif /* ndef RSBSONLY */
-

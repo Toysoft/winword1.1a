@@ -1,0 +1,84 @@
+#include "windows.h"
+
+int main(void) {
+    HDC dc = CreateCompatibleDC(NULL);
+    if (dc == NULL) return 1;
+
+    HBRUSH default_brush = (HBRUSH)GetCurrentObject(dc, OBJ_BRUSH);
+    HPEN default_pen = (HPEN)GetCurrentObject(dc, OBJ_PEN);
+    HFONT default_font = (HFONT)GetCurrentObject(dc, OBJ_FONT);
+    HBITMAP default_bitmap = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP);
+    if (default_brush == NULL || default_pen == NULL || default_font == NULL ||
+        default_bitmap == NULL) {
+        return 2;
+    }
+
+    HDC device_dc = CreateDCA("DISPLAY", NULL, NULL, NULL);
+    HDC info_dc = CreateICA("DISPLAY", NULL, NULL, NULL);
+    if (device_dc == NULL || info_dc == NULL || device_dc == info_dc ||
+        GetCurrentObject(device_dc, OBJ_BRUSH) == NULL ||
+        GetCurrentObject(info_dc, OBJ_PEN) == NULL || !DeleteDC(device_dc) ||
+        !DeleteDC(info_dc)) {
+        return 15;
+    }
+
+    HDC metafile_dc = CreateMetaFile(NULL);
+    if (metafile_dc == NULL || CloseMetaFile(dc) != NULL) return 16;
+    HMETAFILE metafile = CloseMetaFile(metafile_dc);
+    if (metafile == NULL || DeleteDC(metafile_dc) != FALSE ||
+        !DeleteObject((HGDIOBJ)metafile)) {
+        return 17;
+    }
+
+    HBRUSH brush = CreateSolidBrush(RGB(10, 20, 30));
+    HPEN pen = CreatePen(PS_SOLID, 2, RGB(30, 20, 10));
+    LOGFONTA logical = {0};
+    logical.lfHeight = 18;
+    HFONT font = CreateFontIndirectA(&logical);
+    HBITMAP bitmap = CreateCompatibleBitmap(dc, 8, 4);
+    if (brush == NULL || pen == NULL || font == NULL || bitmap == NULL) {
+        return 3;
+    }
+
+    if (SelectObject(dc, brush) != default_brush ||
+        SelectObject(dc, pen) != default_pen ||
+        SelectObject(dc, font) != default_font ||
+        SelectObject(dc, bitmap) != default_bitmap) {
+        return 4;
+    }
+    if (DeleteObject(brush) != FALSE) return 5;
+
+    const int saved = SaveDC(dc);
+    if (saved <= 0) return 6;
+
+    HBRUSH second_brush = CreateSolidBrush(RGB(1, 2, 3));
+    if (SelectObject(dc, second_brush) != brush ||
+        GetCurrentObject(dc, OBJ_BRUSH) != second_brush) {
+        return 7;
+    }
+    if (!RestoreDC(dc, saved) || GetCurrentObject(dc, OBJ_BRUSH) != brush) {
+        return 8;
+    }
+
+    BITMAP info = {0};
+    if (GetObjectA(bitmap, sizeof(info), &info) != sizeof(info) ||
+        info.bmWidth != 8 || info.bmHeight != 4 || info.bmBitsPixel != 32) {
+        return 9;
+    }
+
+    HBITMAP spare_bitmap = CreateCompatibleBitmap(dc, 1, 1);
+    if (spare_bitmap == NULL || SelectObject(dc, spare_bitmap) != bitmap) {
+        return 10;
+    }
+    SelectObject(dc, default_brush);
+    SelectObject(dc, default_pen);
+    SelectObject(dc, default_font);
+    if (!DeleteObject(brush) || !DeleteObject(second_brush) ||
+        !DeleteObject(pen) || !DeleteObject(font) || !DeleteObject(bitmap)) {
+        return 11;
+    }
+    if (DeleteObject(GetStockObject(WHITE_BRUSH)) != FALSE) return 12;
+    if (!DeleteDC(dc)) return 13;
+    if (!DeleteObject(spare_bitmap)) return 14;
+    return 0;
+}
